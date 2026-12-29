@@ -1,0 +1,233 @@
+<div class="rs-shell">
+  <!-- Top Bar: Counts + Primary Actions -->
+  <header class="rs-topbar">
+    <div class="rs-counters">
+      <div class="rs-counter">
+        <span class="rs-counter-val">{{counts.deck}}</span>
+        <span class="rs-counter-lbl">В колоде</span>
+      </div>
+      <div class="rs-counter rs-counter-gold">
+        <span class="rs-counter-val">{{counts.hand}}</span>
+        <span class="rs-counter-lbl">В руке</span>
+      </div>
+      <div class="rs-counter">
+        <span class="rs-counter-val">{{counts.discard}}</span>
+        <span class="rs-counter-lbl">Использовано</span>
+      </div>
+      {{#if counts.removed}}
+        <div class="rs-counter rs-counter-muted">
+          <span class="rs-counter-val">{{counts.removed}}</span>
+          <span class="rs-counter-lbl">Удалено</span>
+        </div>
+      {{/if}}
+    </div>
+
+    <div class="rs-toolbar-actions">
+      <button type="button" class="rs-btn rs-btn-primary" data-action="drawCard" {{#unless counts.deck}}disabled{{/unless}}>
+        <i class="fas fa-hand-sparkles"></i> Вытянуть карту
+      </button>
+      <button type="button" class="rs-btn" data-action="shuffleDeck">
+        <i class="fas fa-random"></i> Перемешать колоду
+      </button>
+      <button type="button" class="rs-btn rs-btn-danger" data-action="resetDeck">
+        <i class="fas fa-undo"></i> Сбросить состояние колоды
+      </button>
+    </div>
+  </header>
+
+  <div class="rs-subbar">
+    <nav class="rs-tabs">
+      <button type="button" class="rs-tab {{#if (eq activeTab 'hand')}}active{{/if}}" data-action="switchTab" data-tab="hand">
+        Рука ({{counts.hand}})
+      </button>
+      <button type="button" class="rs-tab {{#if (eq activeTab 'all')}}active{{/if}}" data-action="switchTab" data-tab="all">
+        Все 54 карты
+      </button>
+      <button type="button" class="rs-tab {{#if (eq activeTab 'discard')}}active{{/if}}" data-action="switchTab" data-tab="discard">
+        Сброс ({{counts.discard}})
+      </button>
+      <button type="button" class="rs-tab {{#if (eq activeTab 'effects')}}active{{/if}}" data-action="switchTab" data-tab="effects">
+        Активные эффекты ({{activeEffects.length}})
+      </button>
+    </nav>
+
+    <div class="rs-target-pill">
+      <i class="fas fa-crosshairs"></i>
+      {{#if targetName}}
+        Цель: <strong>{{targetName}}</strong>
+      {{else}}
+        <span>Цель не выбрана (T)</span>
+      {{/if}}
+    </div>
+  </div>
+
+  <!-- Main Scrollable Body -->
+  <div class="rs-body">
+    {{#if (eq activeTab "hand")}}
+      {{#if handCards.length}}
+        <div class="rs-card-grid">
+          {{#each handCards}}
+            <article class="rs-card rs-card-{{category}}">
+              <div class="rs-card-top">
+                <img class="rs-card-img" src="{{artUri}}" alt="{{name}}" />
+                <div class="rs-card-info">
+                  <div class="rs-card-badges">
+                    <span class="rs-badge">{{suitSymbol}} {{suitName}}</span>
+                    <span class="rs-badge">{{rankLabel}}</span>
+                    {{#if damageFormula}}
+                      <span class="rs-badge rs-badge-dmg"><i class="fas fa-bolt"></i> {{damageFormula}}</span>
+                    {{else}}
+                      <span class="rs-badge rs-badge-special">Особая</span>
+                    {{/if}}
+                  </div>
+                  <h3 class="rs-card-name">{{name}}</h3>
+                  <p class="rs-card-desc">{{description}}</p>
+                </div>
+              </div>
+              <div class="rs-card-actions">
+                <button type="button" class="rs-btn rs-btn-primary" data-action="useCard" data-card-id="{{id}}">
+                  <i class="fas fa-fire"></i> Использовать карту
+                </button>
+                <button type="button" class="rs-btn" data-action="returnCard" data-card-id="{{id}}">
+                  <i class="fas fa-reply"></i> Вернуть в колоду
+                </button>
+              </div>
+            </article>
+          {{/each}}
+        </div>
+      {{else}}
+        <div class="rs-empty">
+          <i class="fas fa-crown"></i>
+          <p>В руке нет карт. Нажмите «Вытянуть карту», чтобы достать карту из колоды.</p>
+        </div>
+      {{/if}}
+
+    {{else if (eq activeTab "all")}}
+      <div class="rs-suit-filters">
+        <button type="button" class="rs-chip {{#if (eq suitFilter 'all')}}active{{/if}}" data-action="filterSuit" data-suit="all">Все (54)</button>
+        <button type="button" class="rs-chip {{#if (eq suitFilter 'spades')}}active{{/if}}" data-action="filterSuit" data-suit="spades">♠ Пики</button>
+        <button type="button" class="rs-chip {{#if (eq suitFilter 'hearts')}}active{{/if}}" data-action="filterSuit" data-suit="hearts">♥ Черви</button>
+        <button type="button" class="rs-chip {{#if (eq suitFilter 'diamonds')}}active{{/if}}" data-action="filterSuit" data-suit="diamonds">♦ Бубны</button>
+        <button type="button" class="rs-chip {{#if (eq suitFilter 'clubs')}}active{{/if}}" data-action="filterSuit" data-suit="clubs">♣ Трефы</button>
+        <button type="button" class="rs-chip {{#if (eq suitFilter 'joker')}}active{{/if}}" data-action="filterSuit" data-suit="joker">★ Джокеры</button>
+      </div>
+
+      <div class="rs-card-grid">
+        {{#each allCards}}
+          <article class="rs-card rs-card-{{category}} rs-zone-{{zone}}">
+            <div class="rs-card-top">
+              <img class="rs-card-img" src="{{artUri}}" alt="{{name}}" />
+              <div class="rs-card-info">
+                <div class="rs-card-badges">
+                  <span class="rs-badge rs-badge-zone-{{zone}}">{{zoneLabel}}</span>
+                  {{#if damageFormula}}
+                    <span class="rs-badge rs-badge-dmg">{{damageFormula}}</span>
+                  {{else}}
+                    <span class="rs-badge rs-badge-special">Особая</span>
+                  {{/if}}
+                </div>
+                <h3 class="rs-card-name">{{name}}</h3>
+                <p class="rs-card-desc">{{description}}</p>
+              </div>
+            </div>
+            <div class="rs-card-actions">
+              {{#if canUse}}
+                <button type="button" class="rs-btn rs-btn-primary" data-action="useCard" data-card-id="{{id}}">
+                  Использовать
+                </button>
+              {{/if}}
+              {{#if canReturn}}
+                <button type="button" class="rs-btn" data-action="returnCard" data-card-id="{{id}}">
+                  В колоду
+                </button>
+              {{/if}}
+              {{#if ../isGM}}
+                <div class="rs-gm-controls">
+                  {{#unless inHand}}
+                    <button type="button" class="rs-btn-mini" data-action="gmMoveCard" data-card-id="{{id}}" data-zone="hand" title="GM: В руку">В руку</button>
+                  {{/unless}}
+                  {{#unless inDiscard}}
+                    <button type="button" class="rs-btn-mini" data-action="gmMoveCard" data-card-id="{{id}}" data-zone="discard" title="GM: В сброс">Сброс</button>
+                  {{/unless}}
+                  {{#unless isRemoved}}
+                    <button type="button" class="rs-btn-mini rs-btn-mini-danger" data-action="gmMoveCard" data-card-id="{{id}}" data-zone="removed" title="GM: Удалить карту из игры">Удалить</button>
+                  {{/unless}}
+                </div>
+              {{/if}}
+            </div>
+          </article>
+        {{/each}}
+      </div>
+
+    {{else if (eq activeTab "discard")}}
+      {{#if discardCards.length}}
+        <div class="rs-card-grid">
+          {{#each discardCards}}
+            <article class="rs-card rs-card-{{category}} rs-zone-discard">
+              <div class="rs-card-top">
+                <img class="rs-card-img" src="{{artUri}}" alt="{{name}}" />
+                <div class="rs-card-info">
+                  <div class="rs-card-badges">
+                    <span class="rs-badge">{{suitSymbol}} {{suitName}}</span>
+                    {{#if damageFormula}}
+                      <span class="rs-badge rs-badge-dmg">{{damageFormula}}</span>
+                    {{else}}
+                      <span class="rs-badge rs-badge-special">Особая</span>
+                    {{/if}}
+                  </div>
+                  <h3 class="rs-card-name">{{name}}</h3>
+                  <p class="rs-card-desc">{{description}}</p>
+                </div>
+              </div>
+              <div class="rs-card-actions">
+                <button type="button" class="rs-btn" data-action="returnCard" data-card-id="{{id}}">
+                  <i class="fas fa-reply"></i> Вернуть в колоду
+                </button>
+                {{#if ../isGM}}
+                  <button type="button" class="rs-btn-mini" data-action="gmMoveCard" data-card-id="{{id}}" data-zone="hand">
+                    GM: В руку
+                  </button>
+                {{/if}}
+              </div>
+            </article>
+          {{/each}}
+        </div>
+      {{else}}
+        <div class="rs-empty">
+          <p>Сброс пуст — использованных карт пока нет.</p>
+        </div>
+      {{/if}}
+
+    {{else if (eq activeTab "effects")}}
+      {{#if activeEffects.length}}
+        <ul class="rs-effects-list">
+          {{#each activeEffects}}
+            <li class="rs-effect-row">
+              <div class="rs-effect-main">
+                <div class="rs-effect-header">
+                  <strong>{{title}}</strong>
+                  {{#if targetName}}
+                    <span class="rs-badge">Цель: {{targetName}}</span>
+                  {{/if}}
+                  {{#if trackingLabel}}
+                    <span class="rs-badge rs-badge-special"><i class="fas fa-compass"></i> {{trackingLabel}}</span>
+                  {{/if}}
+                </div>
+                <p>{{details}}</p>
+              </div>
+              {{#if ../isGM}}
+                <button type="button" class="rs-btn rs-btn-danger" data-action="removeEffect" data-effect-id="{{id}}">
+                  <i class="fas fa-times"></i> Снять
+                </button>
+              {{/if}}
+            </li>
+          {{/each}}
+        </ul>
+      {{else}}
+        <div class="rs-empty">
+          <p>Активных божественных меток и эффектов колоды сейчас нет.</p>
+        </div>
+      {{/if}}
+    {{/if}}
+  </div>
+</div>
