@@ -51,13 +51,27 @@
       </button>
     </nav>
 
-    <div class="rs-target-pill">
-      <i class="fas fa-crosshairs"></i>
-      {{#if targetName}}
-        Цель: <strong>{{targetName}}</strong>
-      {{else}}
-        <span>Цель не выбрана (T)</span>
+    <div class="rs-right-meta">
+      {{#if isGM}}
+        <label class="rs-owner-wrap" title="Выберите единственного игрока, у которого есть доступ к колоде">
+          <i class="fas fa-user-shield"></i>
+          <select class="rs-owner-select">
+            <option value="" {{#unless ownerId}}selected{{/unless}}>Только мастер</option>
+            {{#each players}}
+              <option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>
+            {{/each}}
+          </select>
+        </label>
       {{/if}}
+
+      <div class="rs-target-pill">
+        <i class="fas fa-crosshairs"></i>
+        {{#if targetName}}
+          Цель: <strong>{{targetName}}</strong>
+        {{else}}
+          <span>Цель не выбрана (T)</span>
+        {{/if}}
+      </div>
     </div>
   </div>
 

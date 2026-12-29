@@ -12,8 +12,10 @@ import {
 export const MODULE_ID = "foundry-royal-suit";
 export const SOCKET_NAME = `module.${MODULE_ID}`;
 export const SETTING_DECK_STATE = "deckState";
+export const SETTING_OWNER_USER = "ownerUserId";
 
 const stateListeners = new Set();
+const ownerListeners = new Set();
 
 export function registerModuleSettings() {
   game.settings.register(MODULE_ID, SETTING_DECK_STATE, {
@@ -27,6 +29,64 @@ export function registerModuleSettings() {
       notifyStateListeners(state);
     }
   });
+}
+
+/**
+ * Registers the deck owner selector once `game.users` is populated (in `ready` hook).
+ */
+export function registerOwnerSetting() {
+  const choices = { "": "— Не выдана (только мастер) —" };
+  for (const user of game.users || []) {
+    if (!user.isGM) {
+      choices[user.id] = user.name;
+    }
+  }
+
+  game.settings.register(MODULE_ID, SETTING_OWNER_USER, {
+    name: "Владелец колоды «Королевская масть»",
+    hint: "Выберите единственного игрока, которому мастер выдал это божественное оружие. Остальные игроки не будут видеть интерфейс колоды.",
+    scope: "world",
+    config: true,
+    type: String,
+    choices,
+    default: "",
+    onChange: (newOwnerId) => {
+      for (const cb of ownerListeners) {
+        try {
+          cb(String(newOwnerId || ""));
+        } catch (err) {
+          console.error(`${MODULE_ID} | Owner listener error:`, err);
+        }
+      }
+    }
+  });
+}
+
+export function subscribeOwnerChange(callback) {
+  ownerListeners.add(callback);
+  return () => ownerListeners.delete(callback);
+}
+
+export function getDeckOwnerId() {
+  try {
+    return String(game.settings.get(MODULE_ID, SETTING_OWNER_USER) || "");
+  } catch {
+    return "";
+  }
+}
+
+export async function setDeckOwnerId(userId) {
+  if (!game.user?.isGM) {
+    throw new Error("Выдавать колоду игроку может только мастер (GM).");
+  }
+  await game.settings.set(MODULE_ID, SETTING_OWNER_USER, String(userId || ""));
+}
+
+export function canUserAccessDeck(user = game.user) {
+  if (!user) return false;
+  if (user.isGM) return true;
+  const ownerId = getDeckOwnerId();
+  return Boolean(ownerId && user.id === ownerId);
 }
 
 export function subscribeDeckState(callback) {
@@ -299,6 +359,17 @@ export function registerSocketHandler() {
     }
 
     if (msg.type === "requestOp" && isPrimaryGM()) {
+      const ownerId = getDeckOwnerId();
+      if (!ownerId || msg.requesterId !== ownerId) {
+        game.socket.emit(SOCKET_NAME, {
+          type: "responseOp",
+          requestId: msg.requestId,
+          targetUserId: msg.requesterId,
+          ok: false,
+          error: "Колода «Королевская масть» вам не выдана."
+        });
+        return;
+      }
       try {
         const result = await applyOperationAsGM(msg.op, msg.payload);
         game.socket.emit(SOCKET_NAME, {
@@ -321,6 +392,17 @@ export function registerSocketHandler() {
     }
 
     if (msg.type === "requestEffect" && isPrimaryGM()) {
+      const ownerId = getDeckOwnerId();
+      if (!ownerId || msg.requesterId !== ownerId) {
+        game.socket.emit(SOCKET_NAME, {
+          type: "responseOp",
+          requestId: msg.requestId,
+          targetUserId: msg.requesterId,
+          ok: true,
+          result: { applied: false, reason: "Нет прав владельца колоды" }
+        });
+        return;
+      }
       const result = await handleGmEffectAction(msg.action, msg.payload);
       game.socket.emit(SOCKET_NAME, {
         type: "responseOp",

@@ -1,7 +1,14 @@
 import { ROYAL_SUIT_CARDS, DND_ABILITIES, RED_JOKER_OPTIONS, getCardById } from "./cards.js";
 import { getCardArtDataUri } from "./card-art.js";
 import { findCardZone, getDeckCounts, computeTrackingVector } from "./deck-engine.js";
-import { MODULE_ID, loadDeckState, subscribeDeckState, executeDeckOperation } from "./sync.js";
+import {
+  MODULE_ID,
+  loadDeckState,
+  subscribeDeckState,
+  executeDeckOperation,
+  getDeckOwnerId,
+  setDeckOwnerId
+} from "./sync.js";
 import {
   getPrimaryTargetToken,
   getOwnerContext,
@@ -175,8 +182,19 @@ export class RoyalSuitApp extends HandlebarsApplicationMixin(ApplicationV2) {
       };
     });
 
+    const ownerId = getDeckOwnerId();
+    const players = Array.from(game.users || [])
+      .filter((u) => !u.isGM)
+      .map((u) => ({
+        id: u.id,
+        name: u.name,
+        selected: u.id === ownerId
+      }));
+
     return {
       isGM,
+      ownerId,
+      players,
       activeTab: this.activeTab,
       suitFilter: this.suitFilter,
       counts,
@@ -196,6 +214,25 @@ export class RoyalSuitApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!this._targetHookId) {
       this._targetHookId = Hooks.on("targetToken", () => {
         if (this.rendered) this.render();
+      });
+    }
+
+    const ownerSelect = this.element?.querySelector(".rs-owner-select");
+    if (ownerSelect && !ownerSelect.dataset.rsBound) {
+      ownerSelect.dataset.rsBound = "1";
+      ownerSelect.addEventListener("change", async (e) => {
+        try {
+          const newId = e.target.value;
+          await setDeckOwnerId(newId);
+          const chosen = game.users?.get(newId);
+          ui.notifications.info(
+            chosen
+              ? `Колода «Королевская масть» выдана игроку: ${chosen.name}`
+              : "Колода «Королевская масть» отозвана (доступна только мастеру)."
+          );
+        } catch (err) {
+          ui.notifications.error(err.message);
+        }
       });
     }
   }

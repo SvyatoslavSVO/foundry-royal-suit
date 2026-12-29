@@ -137,6 +137,39 @@
   font-weight: 600;
 }
 
+.rs-right-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rs-owner-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(201, 166, 83, 0.4);
+  background: rgba(9, 13, 24, 0.9);
+  font-size: 0.78rem;
+  color: #e5cb85;
+}
+
+.rs-owner-select {
+  background: transparent;
+  color: #f4dfa2;
+  border: none;
+  font-size: 0.78rem;
+  padding: 0 2px;
+  height: auto;
+}
+
+.rs-owner-select option {
+  background: #0d1322;
+  color: #e6ecf5;
+}
+
 .rs-target-pill {
   display: inline-flex;
   align-items: center;
